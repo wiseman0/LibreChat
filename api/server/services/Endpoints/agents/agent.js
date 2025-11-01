@@ -1,4 +1,5 @@
 const { Providers } = require('@librechat/agents');
+const { logger } = require('@librechat/data-schemas');
 const {
   primeResources,
   getModelMaxTokens,
@@ -179,6 +180,14 @@ const initializeAgent = async ({
   agent.model_parameters = { ...options.llmConfig };
   if (options.configOptions) {
     agent.model_parameters.configuration = options.configOptions;
+  }
+
+  if (agent.provider === Providers.OLLAMA) {
+    logger.debug('[agents/agent] Ollama model parameters', {
+      model: agent.model_parameters?.model,
+      baseURL: agent.model_parameters?.baseURL ?? agent.model_parameters?.configuration?.baseURL,
+      configuration: agent.model_parameters?.configuration,
+    });
   }
 
   if (agent.instructions && agent.instructions !== '') {

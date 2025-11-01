@@ -1,3 +1,4 @@
+import { Providers } from '@librechat/agents';
 import { EModelEndpoint, removeNullishValues } from 'librechat-data-provider';
 import type { BindToolsInput } from '@langchain/core/language_models/chat_models';
 import type { AzureOpenAIInput } from '@langchain/openai';
@@ -248,6 +249,19 @@ export function getOpenAILLMConfig({
   }
 
   if (!azure) {
+    if (
+      endpoint &&
+      typeof endpoint === 'string' &&
+      endpoint.toLowerCase() === Providers.OLLAMA.toLowerCase()
+    ) {
+      const explicitBase =
+        baseURL?.replace(/\/v1\/?$/, '') ||
+        process.env.OLLAMA_API_BASE_URL ||
+        process.env.OLLAMA_BASE_URL;
+      if (explicitBase) {
+        (llmConfig as Record<string, unknown>).baseUrl = explicitBase;
+      }
+    }
     llmConfig.apiKey = apiKey;
     return { llmConfig, tools };
   }

@@ -929,15 +929,49 @@ class AgentClient extends BaseClient {
         if (userMCPAuthMap != null) {
           config.configurable.userMCPAuthMap = userMCPAuthMap;
         }
-        await run.processStream({ messages }, config, {
-          keepContent: i !== 0,
-          tokenCounter: createTokenCounter(this.getEncoding()),
-          indexTokenCountMap: currentIndexCountMap,
-          maxContextTokens: agent.maxContextTokens,
-          callbacks: {
-            [Callback.TOOL_ERROR]: logToolError,
-          },
-        });
+        const streamContext = {
+          provider: agent.provider,
+          model: agent.model_parameters?.model ?? agent.model,
+          endpoint: agent.endpoint,
+          runId: this.responseMessageId,
+          agentId: agent.id,
+        };
+
+        try {
+          await run.processStream({ messages }, config, {
+            keepContent: i !== 0,
+            tokenCounter: createTokenCounter(this.getEncoding()),
+            indexTokenCountMap: currentIndexCountMap,
+            maxContextTokens: agent.maxContextTokens,
+            callbacks: {
+              [Callback.TOOL_ERROR]: logToolError,
+            },
+          });
+        } catch (error) {
+          const abortSignal = abortController?.signal;
+          const cause =
+            error?.cause && typeof error.cause === 'object'
+              ? {
+                  name: error.cause.name,
+                  code: error.cause.code,
+                  errno: error.cause.errno,
+                  syscall: error.cause.syscall,
+                  message: error.cause.message,
+                  type: error.cause.type,
+                }
+              : error?.cause;
+
+          logger.error('[api/server/controllers/agents/client.js #chatCompletion] Stream processing error', {
+            ...streamContext,
+            aborted: Boolean(abortSignal?.aborted),
+            abortReason: abortSignal?.reason,
+            errorName: error?.name,
+            errorMessage: error?.message,
+            errorFirstStackLine: error?.stack?.split?.('\n')?.[0],
+            errorCause: cause,
+          });
+          throw error;
+        }
 
         config.signal = null;
       };
